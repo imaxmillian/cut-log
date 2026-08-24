@@ -137,6 +137,17 @@
     justify-content:space-between;align-items:center;gap:10px;
   }
   .install-banner button{width:auto;padding:6px 12px;flex:none;}
+  .hist-trend{height:90px;align-items:flex-end;}
+  .hist-trend .col{background:var(--go-dim);border-top:2px solid var(--go);}
+  .hist-trend .col.over{background:var(--warn-dim);border-top-color:var(--warn);}
+  .hist-trend .col.empty-col{background:#1c212b;border-top-color:#333a46;}
+  .hist-legend{display:flex;gap:14px;margin-top:10px;font-size:11px;color:var(--muted);flex-wrap:wrap;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;}
+  .dot.go{background:var(--go);}
+  .dot.warn{background:var(--warn);}
+  .dot.empty{background:#333a46;}
+  button.hist-range{background:transparent;color:var(--muted);border:1px solid var(--line);text-transform:none;font-weight:500;}
+  button.hist-range.active{background:var(--go-dim);color:var(--go);border-color:var(--go);}
 </style>
 </head>
 <body>
@@ -223,6 +234,24 @@
         <div class="trend" id="trend"></div>
         <div class="wtlist" id="wtlist"></div>
       </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+      <h2 style="margin:0;">Calorie History</h2>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="secondary hist-range" data-days="7" style="width:auto;padding:6px 10px;">7d</button>
+        <button type="button" class="secondary hist-range active" data-days="14" style="width:auto;padding:6px 10px;">14d</button>
+        <button type="button" class="secondary hist-range" data-days="30" style="width:auto;padding:6px 10px;">30d</button>
+      </div>
+    </div>
+    <div class="goalstrip" id="histStats"></div>
+    <div class="trend hist-trend" id="histTrend"></div>
+    <div class="hist-legend">
+      <span><i class="dot go"></i> at/under target</span>
+      <span><i class="dot warn"></i> over target</span>
+      <span><i class="dot empty"></i> no log</span>
     </div>
   </div>
 </div>
@@ -328,6 +357,7 @@ async function loadMeals(){
     list.appendChild(row);
   });
   renderGauges(tot);
+  renderHistory();
   list.querySelectorAll('[data-del]').forEach(btn => {
     btn.onclick = async () => {
       const meals2 = await safeGet('meals:' + currentDate) || [];
@@ -488,6 +518,7 @@ document.getElementById('targetForm').addEventListener('submit', async (e) => {
   document.getElementById('targetForm').style.display = 'none';
   renderGoalStrip();
   loadMeals();
+  renderHistory();
 });
 
 document.getElementById('dateSel').addEventListener('change', (e) => {
@@ -527,6 +558,52 @@ function renderWeightLog(log){
   }).join('');
 }
 
+// ---- Calorie history ----
+let histDays = 14;
+async function getHistoryData(days){
+  const result = [];
+  const now = new Date();
+  for(let i = days - 1; i >= 0; i--){
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0,10);
+    const meals = await safeGet('meals:' + key) || [];
+    const cal = meals.reduce((s,m) => s + (Number(m.cal)||0), 0);
+    result.push({ date: key, cal });
+  }
+  return result;
+}
+
+async function renderHistory(){
+  const data = await getHistoryData(histDays);
+  const trend = document.getElementById('histTrend');
+  const max = Math.max(target.cal * 1.2, ...data.map(d => d.cal), 1);
+  trend.innerHTML = data.map(d => {
+    const h = d.cal ? Math.max(4, (d.cal / max) * 100) : 3;
+    const cls = d.cal === 0 ? 'empty-col' : (d.cal > target.cal ? 'over' : '');
+    const label = d.cal === 0 ? `${d.date}: no log` : `${d.date}: ${d.cal} kcal`;
+    return `<div class="col ${cls}" style="height:${h}%" title="${label}"></div>`;
+  }).join('');
+
+  const logged = data.filter(d => d.cal > 0);
+  const avg = logged.length ? Math.round(logged.reduce((s,d) => s + d.cal, 0) / logged.length) : 0;
+  const onTarget = logged.filter(d => d.cal <= target.cal).length;
+  const adherence = logged.length ? Math.round((onTarget / logged.length) * 100) : 0;
+  document.getElementById('histStats').innerHTML = `
+    <div class="g">Days logged <b>${logged.length}/${histDays}</b></div>
+    <div class="g">Avg intake <b>${avg} kcal</b></div>
+    <div class="g">At/under target <b>${adherence}%</b></div>`;
+}
+
+document.querySelectorAll('.hist-range').forEach(btn => {
+  btn.addEventListener('click', () => {
+    histDays = Number(btn.dataset.days);
+    document.querySelectorAll('.hist-range').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderHistory();
+  });
+});
+
 // ---- Install prompt (Android Chrome) ----
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -561,6 +638,7 @@ async function init(){
   loadMeals();
   const log = await safeGet('weightlog') || [];
   renderWeightLog(log);
+  renderHistory();
 }
 init();
 </script>
