@@ -1,7 +1,5 @@
-const CACHE_NAME = 'cut-log-v1';
+const CACHE_NAME = 'cut-log-v2';
 const ASSETS = [
-  './',
-  './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -25,9 +23,26 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
   // Never cache API calls — always go to network
   if (url.hostname === 'api.anthropic.com') return;
 
+  // Network-first for the app shell (index.html / navigations) so updates show immediately
+  const isHTML = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+  if (isHTML) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first for static assets (icons, manifest)
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -41,3 +56,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
