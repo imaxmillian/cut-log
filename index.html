@@ -1,10 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cut Log</title>
+<meta name="theme-color" content="#12151C">
+<meta name="description" content="Personal calorie, macro, and lifting tracker">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#12151C;
     --panel:#1B2029;
-    --panel-2:#20263130;
     --line:#2A303B;
     --text:#EDEFF2;
     --muted:#8890A0;
@@ -14,13 +28,15 @@
     --warn-dim:#FF6B5C22;
   }
   *{box-sizing:border-box;}
-  body,.wrap{margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--bg);}
   .wrap{
     background:var(--bg);
     color:var(--text);
     font-family:'Inter',sans-serif;
     padding:28px 20px 60px;
     min-height:100vh;
+    max-width:900px;
+    margin:0 auto;
   }
   .num{font-family:'JetBrains Mono',monospace;}
   h1,h2,h3{font-family:'Oswald',sans-serif;margin:0;letter-spacing:.02em;text-transform:uppercase;}
@@ -69,6 +85,7 @@
   }
   button.secondary{background:transparent;color:var(--muted);border:1px solid var(--line);}
   button:hover{filter:brightness(1.08);}
+  button:disabled{opacity:.5;cursor:not-allowed;}
   .datepick{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
   .datepick input{width:auto;flex:none;}
   .day{
@@ -100,7 +117,7 @@
   .empty{color:#555c6b;font-size:13px;padding:10px 0;}
   .settings-toggle{background:none;border:none;color:var(--muted);font-size:11px;text-decoration:underline;cursor:pointer;padding:0;width:auto;margin-top:10px;text-transform:none;}
   .ai-add{background:#161a22;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:14px;}
-  .ai-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+  .ai-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;display:flex;justify-content:space-between;}
   .ai-row{display:flex;gap:6px;flex-wrap:wrap;}
   .ai-row input[type=text]{flex:2;min-width:150px;}
   .photo-btn{
@@ -110,6 +127,16 @@
   .photo-btn:hover{border-color:var(--go);color:var(--go);}
   .ai-row button{width:auto;padding:8px 16px;flex:none;}
   .ai_status{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px;}
+  .keylink{background:none;border:none;color:var(--go);font-size:11px;text-decoration:underline;cursor:pointer;padding:0;width:auto;text-transform:none;}
+  .keybox{display:none;gap:6px;margin-top:8px;}
+  .keybox input{flex:1;}
+  .keybox button{width:auto;padding:8px 14px;flex:none;}
+  .install-banner{
+    display:none;background:var(--go-dim);border:1px solid var(--go);border-radius:8px;
+    padding:10px 12px;margin-bottom:16px;font-size:12px;color:var(--text);
+    justify-content:space-between;align-items:center;gap:10px;
+  }
+  .install-banner button{width:auto;padding:6px 12px;flex:none;}
   .hist-trend{height:90px;align-items:flex-end;}
   .hist-trend .col{background:var(--go-dim);border-top:2px solid var(--go);}
   .hist-trend .col.over{background:var(--warn-dim);border-top-color:var(--warn);}
@@ -122,8 +149,15 @@
   button.hist-range{background:transparent;color:var(--muted);border:1px solid var(--line);text-transform:none;font-weight:500;}
   button.hist-range.active{background:var(--go-dim);color:var(--go);border-color:var(--go);}
 </style>
-
+</head>
+<body>
 <div class="wrap">
+
+  <div class="install-banner" id="installBanner">
+    <span>Install this as an app on your home screen for daily use.</span>
+    <button id="installBtn">Install</button>
+  </div>
+
   <div class="top">
     <div>
       <h1>Cut Log</h1>
@@ -144,7 +178,14 @@
       </div>
 
       <div class="ai-add">
-        <div class="ai-label">Snap or describe — auto-calculates macros</div>
+        <div class="ai-label">
+          <span>Snap or describe — auto-calculates macros</span>
+          <button type="button" class="keylink" id="keyToggle">API key</button>
+        </div>
+        <div class="keybox" id="keyBox">
+          <input type="password" id="apiKey" placeholder="sk-ant-...">
+          <button type="button" id="saveKey">Save</button>
+        </div>
         <div class="ai-row">
           <input type="text" id="ai_text" placeholder="e.g. 2 eggs, toast, and coffee">
           <label class="photo-btn" for="ai_photo">📷 Photo</label>
@@ -195,10 +236,8 @@
       </div>
     </div>
   </div>
-</div>
 
-<div class="wrap" style="padding-top:0;">
-  <div class="panel">
+  <div class="panel" style="margin-top:18px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
       <h2 style="margin:0;">Calorie History</h2>
       <div style="display:flex;gap:6px;">
@@ -236,12 +275,14 @@ const todayStr = () => new Date().toISOString().slice(0,10);
 let target = {...DEFAULT_TARGET};
 let currentDate = todayStr();
 
-async function safeGet(key, shared=false){
-  try{ const r = await window.storage.get(key, shared); return r ? JSON.parse(r.value) : null; }
+// ---- Storage: plain localStorage, namespaced ----
+const NS = 'cutlog:';
+async function safeGet(key){
+  try{ const raw = localStorage.getItem(NS + key); return raw ? JSON.parse(raw) : null; }
   catch(e){ return null; }
 }
-async function safeSet(key, val, shared=false){
-  try{ await window.storage.set(key, JSON.stringify(val), shared); }catch(e){ console.error(e); }
+async function safeSet(key, val){
+  try{ localStorage.setItem(NS + key, JSON.stringify(val)); }catch(e){ console.error(e); }
 }
 
 function daysLeft(){
@@ -346,50 +387,17 @@ function renderGauges(tot){
   }).join('');
 }
 
-// ---- Calorie history ----
-let histDays = 14;
-async function getHistoryData(days){
-  const result = [];
-  const now = new Date();
-  for(let i = days - 1; i >= 0; i--){
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0,10);
-    const meals = await safeGet('meals:' + key) || [];
-    const cal = meals.reduce((s,m) => s + (Number(m.cal)||0), 0);
-    result.push({ date: key, cal });
-  }
-  return result;
-}
-
-async function renderHistory(){
-  const data = await getHistoryData(histDays);
-  const trend = document.getElementById('histTrend');
-  const max = Math.max(target.cal * 1.2, ...data.map(d => d.cal), 1);
-  trend.innerHTML = data.map(d => {
-    const h = d.cal ? Math.max(4, (d.cal / max) * 100) : 3;
-    const cls = d.cal === 0 ? 'empty-col' : (d.cal > target.cal ? 'over' : '');
-    const label = d.cal === 0 ? `${d.date}: no log` : `${d.date}: ${d.cal} kcal`;
-    return `<div class="col ${cls}" style="height:${h}%" title="${label}"></div>`;
-  }).join('');
-
-  const logged = data.filter(d => d.cal > 0);
-  const avg = logged.length ? Math.round(logged.reduce((s,d) => s + d.cal, 0) / logged.length) : 0;
-  const onTarget = logged.filter(d => d.cal <= target.cal).length;
-  const adherence = logged.length ? Math.round((onTarget / logged.length) * 100) : 0;
-  document.getElementById('histStats').innerHTML = `
-    <div class="g">Days logged <b>${logged.length}/${histDays}</b></div>
-    <div class="g">Avg intake <b>${avg} kcal</b></div>
-    <div class="g">At/under target <b>${adherence}%</b></div>`;
-}
-
-document.querySelectorAll('.hist-range').forEach(btn => {
-  btn.addEventListener('click', () => {
-    histDays = Number(btn.dataset.days);
-    document.querySelectorAll('.hist-range').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderHistory();
-  });
+// ---- API key handling (stored locally on-device only) ----
+document.getElementById('keyToggle').addEventListener('click', () => {
+  const box = document.getElementById('keyBox');
+  box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+  document.getElementById('apiKey').value = localStorage.getItem(NS + 'apikey') || '';
+});
+document.getElementById('saveKey').addEventListener('click', () => {
+  const val = document.getElementById('apiKey').value.trim();
+  if(val) localStorage.setItem(NS + 'apikey', val);
+  document.getElementById('keyBox').style.display = 'none';
+  document.getElementById('ai_status').textContent = 'API key saved on this device.';
 });
 
 let aiPhotoData = null;
@@ -407,6 +415,13 @@ document.getElementById('ai_photo').addEventListener('change', (e) => {
 document.getElementById('ai_submit').addEventListener('click', async () => {
   const statusEl = document.getElementById('ai_status');
   const textVal = document.getElementById('ai_text').value.trim();
+  const apiKey = localStorage.getItem(NS + 'apikey');
+
+  if(!apiKey){
+    statusEl.textContent = 'Add your Anthropic API key first (tap "API key" above).';
+    document.getElementById('keyBox').style.display = 'flex';
+    return;
+  }
   if(!textVal && !aiPhotoData){
     statusEl.textContent = 'Type a food or attach a photo first.';
     return;
@@ -426,13 +441,22 @@ document.getElementById('ai_submit').addEventListener('click', async () => {
   try{
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 500,
         messages: [{ role: "user", content }]
       })
     });
+    if(!response.ok){
+      const errBody = await response.text();
+      throw new Error('API error ' + response.status + ': ' + errBody);
+    }
     const data = await response.json();
     const raw = (data.content || []).map(b => b.text || '').join('').trim();
     const clean = raw.replace(/```json|```/g, '').trim();
@@ -455,7 +479,7 @@ document.getElementById('ai_submit').addEventListener('click', async () => {
     loadMeals();
   }catch(err){
     console.error(err);
-    statusEl.textContent = 'Could not analyze that — try rephrasing, or add it manually below.';
+    statusEl.textContent = 'Could not analyze that — check your API key, or add it manually below.';
   }
 });
 
@@ -534,6 +558,77 @@ function renderWeightLog(log){
   }).join('');
 }
 
+// ---- Calorie history ----
+let histDays = 14;
+async function getHistoryData(days){
+  const result = [];
+  const now = new Date();
+  for(let i = days - 1; i >= 0; i--){
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0,10);
+    const meals = await safeGet('meals:' + key) || [];
+    const cal = meals.reduce((s,m) => s + (Number(m.cal)||0), 0);
+    result.push({ date: key, cal });
+  }
+  return result;
+}
+
+async function renderHistory(){
+  const data = await getHistoryData(histDays);
+  const trend = document.getElementById('histTrend');
+  const max = Math.max(target.cal * 1.2, ...data.map(d => d.cal), 1);
+  trend.innerHTML = data.map(d => {
+    const h = d.cal ? Math.max(4, (d.cal / max) * 100) : 3;
+    const cls = d.cal === 0 ? 'empty-col' : (d.cal > target.cal ? 'over' : '');
+    const label = d.cal === 0 ? `${d.date}: no log` : `${d.date}: ${d.cal} kcal`;
+    return `<div class="col ${cls}" style="height:${h}%" title="${label}"></div>`;
+  }).join('');
+
+  const logged = data.filter(d => d.cal > 0);
+  const avg = logged.length ? Math.round(logged.reduce((s,d) => s + d.cal, 0) / logged.length) : 0;
+  const onTarget = logged.filter(d => d.cal <= target.cal).length;
+  const adherence = logged.length ? Math.round((onTarget / logged.length) * 100) : 0;
+  document.getElementById('histStats').innerHTML = `
+    <div class="g">Days logged <b>${logged.length}/${histDays}</b></div>
+    <div class="g">Avg intake <b>${avg} kcal</b></div>
+    <div class="g">At/under target <b>${adherence}%</b></div>`;
+}
+
+document.querySelectorAll('.hist-range').forEach(btn => {
+  btn.addEventListener('click', () => {
+    histDays = Number(btn.dataset.days);
+    document.querySelectorAll('.hist-range').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderHistory();
+  });
+});
+
+// ---- Install prompt (Android Chrome) ----
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner').style.display = 'none';
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner').style.display = 'none';
+});
+
+// ---- Service worker registration ----
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(err => console.error('SW failed', err));
+  });
+}
+
 async function init(){
   document.getElementById('dateSel').value = currentDate;
   document.getElementById('w_date').value = todayStr();
@@ -547,3 +642,5 @@ async function init(){
 }
 init();
 </script>
+</body>
+</html>
